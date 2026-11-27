@@ -1,0 +1,211 @@
+/* Météo Côte-d'Or : carte + jauge de rendement du blé */
+:root {
+  --fond: #e9eff6;    /* couleur unique de tout le site : changer cette ligne suffit */
+  --piste: #d2dce9;   /* fond vide de la jauge */
+  --cadre: #334155;   /* cadre de la carte */
+  --ble: #f59e0b; --texte: #0f172a; --discret: #475569;
+  --accent: #7c3aed;  /* violet : remplissage de la jauge de la vigne */
+  --thumb: 32px;      /* taille de la poignée du curseur : les graduations s'en servent aussi */
+  --piste-h: 22px;    /* épaisseur de la barre du curseur */
+  --side: 280px;      /* largeur de la colonne de droite : graduations + jauge de la vigne + légende de sa barre de référence (à droite) */
+  --side-l: 230px;    /* largeur de la colonne de gauche (jauge du blé + légende de la barre de référence) : le bas de page s'aligne sur les deux */
+  --jauge-w: 80px;    /* largeur de la barre de chaque jauge de rendement */
+  --chaud: #dc2626; --pluie: #2563eb;  /* couleurs des boutons Température / Précipitations */
+  --bouton-w: 125px;    /* largeur du bouton Température / Précipitations (coin bas gauche de la carte) */
+}
+html { background: var(--fond); }  /* sur html : colore toute la fenêtre, pas seulement la colonne centrale */
+* { box-sizing: border-box; }
+body { font-family: system-ui, sans-serif; color: var(--texte); max-width: 1100px; margin: 0 auto; padding: 1rem; }
+
+/* Logo de l'Institut Agro Dijon : tout en haut à droite de la page (et non de la colonne centrale) ;
+   #entete et body ne sont pas positionnés, donc « absolute » se cale sur le coin de la page */
+#logo { position: absolute; top: .5rem; right: .5rem; height: 60px; width: auto; z-index: 10; }
+/* Logo Open Data University : même principe, dans le coin en haut à gauche */
+#logo-odu { position: absolute; top: .5rem; left: .5rem; height: 60px; width: auto; z-index: 10; }
+/* Titre encadré : largeur du texte (fit-content), centré, même bordure que la carte */
+#title {
+  width: fit-content; max-width: min(100%, calc(100vw - 2 * (205px + 1.5rem))); margin: .25rem auto 1.25rem; padding: .6rem 2rem;
+  text-align: center; font-size: clamp(1.4rem, 3vw, 2.1rem);
+  border: 3px solid var(--cadre); border-radius: 12px;
+}
+/* Titre à la hauteur des logos : sa largeur est limitée à l'espace libre entre les deux coins
+   (la page moins 2 fois le logo le plus large, celui de l'Institut Agro ≈ 205 px, plus une marge).
+   Si la fenêtre est étroite, le titre passe sur 2 lignes au lieu de chevaucher les logos */
+@media (max-width: 700px) {  /* téléphone : logos plus petits pour laisser de la place au titre */
+  #logo, #logo-odu { height: 36px; }
+  #title { max-width: min(100%, calc(100vw - 2 * (125px + 1rem))); }
+}
+
+/* Onglets déroulants : 3 boutons côte à côte sur toute la largeur ; le texte ouvert s'affiche dessous, sur toute la largeur */
+#onglets { margin: 0 0 1.25rem; }
+.onglets-barre { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.onglet-btn {
+  display: flex; align-items: center; justify-content: center; gap: .6rem; padding: .6rem 1rem;
+  font: inherit; font-weight: 700; color: var(--texte); cursor: pointer;
+  background: #fff; border: 2px solid var(--cadre); border-radius: 12px;
+}
+.onglet-btn::after {  /* flèche : vers le bas fermé, vers le haut ouvert */
+  content: ''; width: .45rem; height: .45rem; flex: none; margin-top: -.2rem;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(45deg); transition: transform .2s, margin .2s;
+}
+.onglet-btn[aria-expanded="true"] { background: var(--cadre); color: #fff; }
+.onglet-btn[aria-expanded="true"]::after { transform: rotate(-135deg); margin-top: .25rem; }
+.onglet-btn:not([aria-expanded="true"]):hover { background: #f1f5f9; }
+.onglet-btn:focus-visible { outline: 2px solid var(--texte); outline-offset: 2px; }
+.onglet-texte {
+  margin-top: .5rem; padding: .8rem 1.2rem; font-size: .9rem; line-height: 1.5;
+  background: #fff; border: 2px solid var(--cadre); border-radius: 12px;
+}
+.onglet-texte p { margin: 0 0 .5rem; }
+.onglet-texte h3 { font-size: 1rem; margin: .8rem 0 .3rem; }
+.onglet-texte h3:first-child { margin-top: 0; }
+.onglet-texte a { color: var(--pluie); word-break: break-word; }
+.onglet-texte ol { margin: 0; padding-left: 1.4rem; }
+.onglet-texte li { margin: .3rem 0; }
+.onglet-texte ul { margin: .2rem 0; padding-left: 1.2rem; }
+@media (max-width: 700px) { .onglets-barre { grid-template-columns: 1fr; } }  /* petit écran : onglets empilés */
+
+#main { display: flex; gap: 1rem; align-items: stretch; }
+#side, #side-right { flex: 0 0 var(--side); display: flex; flex-direction: column; gap: .5rem; }
+#side { flex-basis: var(--side-l); }
+/* Année en haut à droite de la carte : posée par Leaflet dans la carte, donc à l'intérieur du cadre */
+.year-control { padding: .3rem .8rem .4rem; text-align: right; color: var(--texte); background: var(--fond); border-radius: 8px; }
+#year { font-size: 2rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }  /* chiffres de même largeur : l'année garde la même largeur */
+#map { flex: 1; min-width: 0; height: 70vh; min-height: 420px; border: 3px solid var(--cadre); border-radius: 12px; }
+/* Bas de page en grille à 2 colonnes : celle de gauche (--side) a la largeur de la colonne de la jauge.
+   Légende, curseur et graduations sont dans la colonne de droite (donc alignés sur la carte) ;
+   le bouton Température / Précipitations est dans la colonne de gauche, à hauteur du curseur. */
+#bottom { position: relative; display: grid; grid-template-columns: var(--side-l) minmax(0, 1fr) var(--side); column-gap: 1rem; }
+#slider { display: block; grid-column: 1 / -1; grid-row: 3; align-self: center; width: 100%; margin: 1rem 0 0; }
+
+/* Curseur d'année plus épais : barre et poignée dessinées à la main (Chrome/Safari puis Firefox) */
+#slider { -webkit-appearance: none; appearance: none; height: var(--thumb); background: transparent; cursor: pointer; }
+#slider::-webkit-slider-runnable-track { height: var(--piste-h); border-radius: calc(var(--piste-h) / 2); background: var(--piste); }
+#slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; box-sizing: border-box;
+  width: var(--thumb); height: var(--thumb); margin-top: calc((var(--piste-h) - var(--thumb)) / 2);
+  border-radius: 50%; background: var(--cadre); border: 3px solid var(--fond);
+}
+#slider::-moz-range-track { height: var(--piste-h); border-radius: calc(var(--piste-h) / 2); background: var(--piste); }
+#slider::-moz-range-thumb {
+  box-sizing: border-box; width: var(--thumb); height: var(--thumb);
+  border-radius: 50%; background: var(--cadre); border: 3px solid var(--fond);
+}
+#slider:focus-visible { outline: none; }
+#slider:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--texte); outline-offset: 2px; }
+#slider:focus-visible::-moz-range-thumb { outline: 2px solid var(--texte); outline-offset: 2px; }
+
+/* Graduations du curseur (même largeur et même décalage que le curseur) */
+#ticks { grid-column: 1 / -1; grid-row: 4; position: relative; height: 2.2rem; }
+#ticks span.borne { font-weight: 700; color: var(--texte); }
+#ticks span { position: absolute; top: 0; transform: translateX(-50%); padding-top: 8px; font-size: .8rem; color: var(--discret); }
+#ticks span::before { content: ''; position: absolute; top: 0; left: 50%; width: 1px; height: 6px; background: var(--discret); }
+
+/* Légende : barre de couleurs + échelle à gauche, texte sur deux lignes à droite.
+   La colonne du texte a la largeur de son contenu ; la barre prend le reste : l'ensemble ne dépasse jamais la carte. */
+#legend { grid-column: 2; grid-row: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; }
+#legend-title { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin: .5rem 0 0; text-align: center; white-space: nowrap; font-size: .85rem; line-height: 1.3; font-weight: 600; color: var(--discret); }
+
+/* Barre de couleurs sous la carte (même largeur et même décalage que la carte) */
+#legend-bar {
+  grid-column: 1; grid-row: 1; height: 14px; border-radius: 7px; margin: .75rem 0 0;
+  background: linear-gradient(to right, hsl(240,80%,55%), hsl(180,80%,55%), hsl(120,80%,55%), hsl(60,80%,55%), hsl(0,80%,55%));
+}
+
+/* Échelle de la barre de couleurs (mêmes largeur et décalage que la barre) */
+#legend-scale { grid-column: 1; grid-row: 2; position: relative; height: 1.5rem; margin: .2rem 0 0; }
+#legend-scale span { position: absolute; top: 0; transform: translateX(-50%); font-size: .8rem; color: var(--discret); white-space: nowrap; }
+#legend-scale span.debut { transform: none; }
+#legend-scale span.fin { transform: translateX(-100%); }
+
+/* Bouton Température (en haut) / Précipitations (en bas) : contrôle Leaflet dans le coin bas gauche de la carte */
+#mode-switch {
+  width: var(--bouton-w);
+  display: flex; flex-direction: column; overflow: hidden; border-radius: 10px;
+  background: #fff; border: 2px solid var(--cadre); box-shadow: 0 2px 6px rgba(15, 23, 42, .25);
+}
+#mode-switch button {
+  display: flex; align-items: center; justify-content: center; gap: .3rem;
+  font: inherit; font-size: .65rem; font-weight: 600; text-transform: uppercase; padding: .55rem .3rem;  /* padding vertical = hauteur des boutons */
+  border: 0; background: #fff; text-align: center; white-space: nowrap; cursor: pointer;
+}
+#mode-switch button + button { border-top: 2px solid var(--cadre); }
+#mode-switch .ico { width: 1rem; height: 1rem; flex: none; }
+/* Chaque bouton a sa couleur : texte et icône colorés au repos, fond coloré quand il est actif */
+#mode-switch button[data-mode="temp"] { color: var(--chaud); }
+#mode-switch button[data-mode="rain"] { color: var(--pluie); }
+#mode-switch button[data-mode="temp"].actif { background: var(--chaud); color: #fff; }
+#mode-switch button[data-mode="rain"].actif { background: var(--pluie); color: #fff; }
+#mode-switch button:not(.actif):hover { background: #f1f5f9; }
+#mode-switch button:focus-visible { outline: 2px solid var(--texte); outline-offset: -4px; }
+
+/* Flèche du nord (contrôle Leaflet, coin haut gauche de la carte) */
+.north-control { display: flex; justify-content: center; align-items: center; width: 34px; height: 44px; background: #fff; border: 2px solid var(--cadre); border-radius: 8px; box-shadow: 0 2px 6px rgba(15, 23, 42, .25); }
+
+/* Noms des arrondissements sur la carte : centrés sur leur point, avec un halo blanc pour rester lisibles sur le fond */
+.district-label { pointer-events: none; }
+.district-label span {
+  position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
+  font-size: 1rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--texte);
+  text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff, 0 0 5px #fff;
+}
+
+/* Jauge du blé : calée à droite de sa colonne pour laisser de la place, à gauche, à la légende de la barre de référence */
+.gauge-block.wheat { align-items: flex-end; }
+.gauge-block.wheat h2 { align-self: stretch; text-align: right; }
+.gauge-block.wheat .gauge-value { width: var(--jauge-w); }
+
+/* Jauge de la vigne : disposition inverse du blé. Jauge calée à gauche (la marge de gauche laisse la place
+   aux graduations), légende de la barre de référence à DROITE de la barre */
+.gauge-block.vine { align-items: flex-start; padding-left: 2.6rem; }
+.gauge-block.vine h2 { align-self: stretch; text-align: left; }
+.gauge-block.vine .gauge-value { width: var(--jauge-w); }
+.gauge-block.vine .gauge-ref span { right: auto; left: calc(100% + 6px); text-align: left; }
+
+/* Barre de référence noire sur la jauge (hauteur posée par buildGaugeScale) ; son texte est à sa gauche, sur 2 lignes */
+.gauge-ref { position: absolute; left: -4px; right: -4px; height: 3px; background: #000; transform: translateY(50%); z-index: 2; }
+.gauge-ref span {
+  position: absolute; right: calc(100% + 6px); top: 50%; transform: translateY(-50%);
+  text-align: right; white-space: nowrap; color: #000; font-size: .68rem; font-weight: 600; line-height: 1.2;
+}
+
+/* Valeur de la barre de référence, au-dessus de la barre et centrée sur la jauge */
+.gauge-ref b { position: absolute; bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); color: #000; font-size: .85rem; line-height: 1; }
+
+/* Nombre de stations sous l'année : sa taille de police est calculée par fitInfo() (index.html)
+   pour que la ligne ait la largeur de l'année ; width: 0 + min-width: 100% => il n'élargit jamais le badge */
+#info { margin: .1rem 0 0; width: 0; min-width: 100%; white-space: nowrap; font-size: .75rem; }
+.stat-line { display: inline-block; }
+.stat-n { font-variant-numeric: tabular-nums; }
+.stat-label { margin-left: .2em; color: var(--discret); }
+
+/* Jauges : une dans la colonne de gauche (blé), une dans celle de droite (vigne), à hauteur de la carte */
+.gauge-block {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  padding: .75rem; text-align: center;
+}
+.gauge-block h2 { font-size: 1rem; margin: 0 0 .75rem; }
+/* Chaque jauge est centrée dans son bloc ; l'échelle est posée à sa gauche, sans la décaler */
+.gauge-zone { flex: 1; min-height: 220px; width: var(--jauge-w); position: relative; }
+.gauge-scale { position: absolute; right: 100%; margin-right: .4rem; top: 0; bottom: 0; width: 2rem; }
+.gauge-scale span {
+  position: absolute; right: 0; transform: translateY(50%);
+  font-size: .8rem; color: var(--discret);
+}
+.gauge { position: absolute; inset: 0; border-radius: 18px; background: var(--piste); overflow: hidden; }  /* rectangle aux bords arrondis */
+.gauge-fill {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 0;
+  background: var(--ble); transition: height .4s;
+}
+#gauge-fill-vine { background: var(--accent); }  /* vigne : violet, pour la distinguer du blé */
+.gauge-value { margin: .75rem 0 0; width: 100%; text-align: center; color: var(--discret); font-size: .9rem; }
+.gauge-value strong { font-size: 1.8rem; color: var(--texte); }
+
+@media (max-width: 700px) {
+  #main { flex-direction: column; }
+  #side, #side-right { flex: none; }
+  #bottom { grid-template-columns: minmax(0, 1fr); }
+  #legend, #slider, #ticks { grid-column: 1; }
+  .gauge-zone { min-height: 160px; }
+}

@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Météo et rendements du blé et de la vigne en Côte-d'Or</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!-- En-tête : titre encadré au centre, logo de l'Institut Agro Dijon en haut à droite -->
+<header id="entete">
+  <h1 id="title">Météo et rendements du blé et de la vigne en Côte-d'Or</h1>
+  <img id="logo-odu" src="logo-odu.png" alt="Logo Open Data University">
+  <img id="logo" src="logo-agro-dijon.png" alt="Logo de l'Institut Agro Dijon">
+</header>
+<!-- 3 onglets déroulants côte à côte : un clic ouvre le texte sous les onglets (sur toute la largeur), un 2e clic le referme -->
+<div id="onglets">
+  <div class="onglets-barre">
+    <button type="button" class="onglet-btn" aria-expanded="false" aria-controls="onglet-contexte">Contexte</button>
+    <button type="button" class="onglet-btn" aria-expanded="false" aria-controls="onglet-tuto">Tutoriel : utilisation du site</button>
+    <button type="button" class="onglet-btn" aria-expanded="false" aria-controls="onglet-explication">Explication</button>
+  </div>
+  <div class="onglet-texte" id="onglet-tuto" hidden>
+    <p>La carte est la partie principale du site. Elle représente le département de la Côte-d’Or.
+    Le département est séparé en 3 sous-préfectures : Beaune, Dijon et Montbard.
+    Les petits points blancs représentent les stations météorologiques. Les différentes nuances de couleur
+    permettent de visualiser les précipitations ou les températures dans les différentes zones.
+    On peut zoomer et se déplacer sur la carte. En cliquant sur un point, on peut obtenir des informations
+    météorologiques sur une station.</p>
+    <ol>
+      <li><b>Il y a également deux boutons :</b>
+        <ul>
+          <li><b>Température</b> : permet d'afficher les données de température sur la carte.</li>
+          <li><b>Précipitations</b> : permet d'afficher les données de pluie sur la carte.</li>
+        </ul>
+      </li>
+      <li><b>La jauge de gauche : rendement du blé</b><br>
+        Elle présente le rendement du blé en quintaux par hectare (q/ha).
+        Le trait horizontal indique une moyenne historique de 28 q/ha entre 1950 et 1975.</li>
+      <li><b>La jauge de droite : rendement de la vigne</b><br>
+        Elle présente le rendement de la vigne en hectolitres par hectare (hl/ha).</li>
+      <li><b>Le curseur en bas</b><br>
+        C'est une fonctionnalité importante du site. Elle permet de sélectionner une année entre 1975 et 2025.
+        Par exemple : si on sélectionne 1980, le site affiche les données de cette année.</li>
+      <li><b>La légende des précipitations et températures</b><br>
+        Sous la carte, on trouve une échelle de couleurs allant du bleu clair au bleu foncé pour le cumul des précipitations sur l'année, elle est exprimée en millimètres (mm).
+        Sous la carte, on trouve une échelle de couleurs allant du bleu au rouge pour la température moyenne sur l'année, elle est exprimée en degrés Celsius (°C).</li>
+    </ol>
+  </div>
+  <div class="onglet-texte" id="onglet-contexte" hidden>
+    <p>Ce travail d'analyse de données a été réalisé dans le cadre du défi Open Data University sur le changement climatique.
+    Pour ce faire, nous nous sommes basés sur les jeux de données suivants :</p>
+    <ul>
+      <li><b>Données météo</b> : <a href="https://defis.data.gouv.fr/datasets/donnees-climatologiques-de-base-mensuelles/files?resource_id=91a5291f-1dfa-452a-aca2-dba12e2ea498" target="_blank" rel="noopener">MENS_departement_21_periode_1950-2024</a></li>
+      <li><b>Rendements du blé</b> : <a href="https://b2find.eudat.eu/dataset/aa39c632-c013-582c-ad7d-3c5025731ec7" target="_blank" rel="noopener">infos rendement blé (B2FIND)</a></li>
+      <li><b>Rendements de la vigne</b> : <a href="https://datapub.gfz.de/download/10.5880.PIK.2021.001najvndf/" target="_blank" rel="noopener">infos rendement vigne (GFZ Data Services)</a></li>
+    </ul>
+  </div>
+  <div class="onglet-texte" id="onglet-explication" hidden>
+    <h3>Pourquoi n’y a-t-il pas de données pour la vigne après 2016 ?</h3>
+    <p>Nous avons trouvé un jeu de données qui s'arrête à cette période. Nous ne souhaitions pas utiliser un autre jeu de
+    données pour combler ces années, c’est pourquoi les données s’arrêtent à 2016.</p>
+    <h3>Pourquoi avoir un curseur de la moyenne des rendements de 1950 à 1975 ?</h3>
+    <p>Pour mieux visualiser un changement des rendements, nous avons décidé de prendre comme référence le rendement moyen
+    annuel des années 1950 à 1975. Ainsi, nous pouvons comparer facilement les rendements annuels avec des rendements plus
+    anciens, de sorte à pouvoir plus simplement voir un changement.</p>
+  </div>
+</div>
+<p id="erreur" style="color:#b91c1c;font-weight:600;text-align:center;margin:0 0 .5rem"></p>
+<div id="main">
+  <div id="side">
+      <div class="gauge-block wheat">
+        <h2>Rendement du blé</h2>
+        <div class="gauge-zone" id="gauge-zone">
+          <div class="gauge-scale" id="gauge-scale"></div>
+          <div class="gauge-ref" id="gauge-ref"><b id="gauge-ref-value">28</b><span>Moyenne des rendements<br>de blé entre 1950 et 1975</span></div>
+          <div class="gauge" id="gauge"><div class="gauge-fill" id="gauge-fill"></div></div>
+        </div>
+        <p class="gauge-value" id="gauge-value"><strong>n/a</strong></p>
+      </div>
+  </div>
+  <div id="map"></div>
+  <div id="side-right">
+      <div class="gauge-block vine">
+        <h2>Rendement de la vigne</h2>
+        <div class="gauge-zone">
+          <div class="gauge-scale" id="gauge-scale-vine"></div>
+          <div class="gauge-ref" id="gauge-ref-vine"><b id="gauge-ref-value-vine">37.2</b><span>Moyenne des rendements<br>de vignes entre 1950 et 1975</span></div>
+          <div class="gauge"><div class="gauge-fill" id="gauge-fill-vine"></div></div>
+        </div>
+        <p class="gauge-value" id="gauge-value-vine"><strong>n/a</strong></p>
+      </div>
+  </div>
+</div>
+<div id="bottom">
+  <div id="legend">
+    <div id="legend-bar"></div>
+    <div id="legend-scale"></div>
+    <div id="legend-title">Moyenne de température<br>sur l'année</div>
+  </div>
+  <input type="range" id="slider" step="1">
+  <div id="ticks"></div>
+</div>
+<script>
+const MONTHS = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc'];
+const $ = id => document.getElementById(id);
+// Onglets déroulants : un seul texte ouvert à la fois ; recliquer sur l'onglet ouvert le referme
+document.querySelectorAll('.onglet-btn').forEach(btn => btn.onclick = () => {
+  const ouvrir = btn.getAttribute('aria-expanded') !== 'true';
+  document.querySelectorAll('.onglet-btn').forEach(b => {
+    const actif = ouvrir && b === btn;
+    b.setAttribute('aria-expanded', actif);
+    $(b.getAttribute('aria-controls')).hidden = !actif;
+  });
+});
+
+const slider = $('slider');
+const map = L.map('map', {zoomSnap: 0.1, scrollWheelZoom: false});  // la molette fait défiler la page (zoom : boutons +/- ou double-clic)
+
+// Fond de carte OpenStreetMap (les arrondissements colorés sont posés dessus, en semi-transparent)
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a>'
+}).addTo(map);
+
+// Échelle en mètres / kilomètres (coin bas droit, au-dessus de l'attribution)
+L.control.scale({metric: true, imperial: false, position: 'bottomright'}).addTo(map);
+
+// Flèche du nord (coin haut gauche, sous les boutons de zoom) : la carte est toujours orientée nord en haut
+const northControl = L.control({position: 'topleft'});
+northControl.onAdd = () => {
+  const el = L.DomUtil.create('div', 'north-control');
+  el.title = 'Nord';
+  el.innerHTML = '<svg viewBox="0 0 24 34" width="22" height="31" aria-hidden="true">' +
+    '<text x="12" y="10" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" font-family="system-ui, sans-serif">N</text>' +
+    '<path d="M12 14 L19 31 L12 26 L5 31 Z" fill="#334155"/></svg>';
+  L.DomEvent.disableClickPropagation(el);
+  return el;
+};
+northControl.addTo(map);
+const stationLayer = L.layerGroup().addTo(map);
+
+// Année affichée dans le coin haut-droite de la carte (l'élément garde l'id « year »)
+const yearControl = L.control({position: 'topright'});
+yearControl.onAdd = () => {
+  const el = L.DomUtil.create('div', 'year-control');
+  el.innerHTML = '<div id="year"></div><div id="info"></div>';  // année, puis nombre de stations dessous
+  L.DomEvent.disableClickPropagation(el);
+  return el;
+};
+yearControl.addTo(map);
+
+// Bouton Température / Précipitations (coin bas gauche de la carte) : choisit ce que la carte colore
+const modeControl = L.control({position: 'bottomleft'});
+modeControl.onAdd = () => {
+  const el = L.DomUtil.create('div');
+  el.id = 'mode-switch';
+  el.innerHTML =
+    '<button data-mode="temp" class="actif"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>Température</button>' +
+    '<button data-mode="rain"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg>Précipitations</button>';
+  L.DomEvent.disableClickPropagation(el);
+  return el;
+};
+modeControl.addTo(map);
+$('mode-switch').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.mode); };
+
+let scale, rainScale, districts;
+let mode = 'temp';    // ce que la carte colore : 'temp' ou 'rain'
+// Jauges de rendement : blé (qt/ha) et vigne (hl/ha)
+const G = {
+  wheat: {fill: 'gauge-fill',      value: 'gauge-value',      scaleBox: 'gauge-scale',      unit: 'q/ha',  yields: {}, scale: null, note: '', ref: 28,   refBox: 'gauge-ref'},
+  vine:  {fill: 'gauge-fill-vine', value: 'gauge-value-vine', scaleBox: 'gauge-scale-vine', unit: 'hl/ha', yields: {}, scale: null, note: '', ref: 37.2, refBox: 'gauge-ref-vine'}
+};
+let temps = {};        // district -> {temp, n_stations} for the displayed year
+let lastRequest = 0;
+
+// Centre de gravité (lat, lng) du plus grand polygone d'un arrondissement : le nom y est posé
+function centroid(geom) {
+  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+  let best = null, bestArea = -1;
+  for (const poly of polys) {
+    const ring = poly[0];
+    let a = 0, cx = 0, cy = 0;
+    for (let i = 0; i < ring.length - 1; i++) {
+      const [x0, y0] = ring[i], [x1, y1] = ring[i + 1], f = x0 * y1 - x1 * y0;
+      a += f; cx += (x0 + x1) * f; cy += (y0 + y1) * f;
+    }
+    if (Math.abs(a) > bestArea) { bestArea = Math.abs(a); best = [cy / (3 * a), cx / (3 * a)]; }
+  }
+  return best;
+}
+
+const fmt = (v, unit = '') => v === null ? 'n/a' : v.toFixed(1) + unit;
+
+function color(name) {
+  const rain = mode === 'rain', s = rain ? rainScale : scale;
+  const t = temps[name]?.[rain ? 'rain' : 'temp'] ?? null;
+  if (t === null || !s) return '#ccc';
+  const x = (t - s[0]) / ((s[1] - s[0]) || 1);  // || 1: avoids dividing by 0 if min == max
+  return rain ? `hsl(210,80%,${90 - 55 * x}%)`   // précipitations : bleu clair (sec) -> bleu foncé (humide)
+              : `hsl(${240 * (1 - x)},80%,55%)`;  // température : bleu (froid) -> rouge (chaud)
+}
+
+const style = f => ({fillColor: color(f.properties.district), fillOpacity: 0.6, color: '#333', weight: 1});
+
+function districtText(name) {
+  const t = temps[name];
+  if (mode === 'rain') return t?.rain == null ? `${name} : aucune donnée` : `${name} : ${Math.round(t.rain)} mm`;
+  return t?.temp == null ? `${name} : aucune donnée` : `${name} : ${fmt(t.temp, ' °C')} (${t.n_stations} stations)`;
+}
+
+const stationHover = p =>
+  `<b>${p.name}</b><table><tr><th>Mois<th>TN °C<th>TM °C<th>TX °C<th>Pluie mm` +
+  MONTHS.map((m, i) => `<tr><td>${m}` + ['TN', 'TMM', 'TX', 'RR'].map(k => `<td>${fmt(p.monthly[k][i])}`).join('')).join('') +
+  '</table>';
+
+const stationClick = p =>
+  `<b>${p.name}</b><br>N° ${p.id}<br>Altitude : ${p.alt ?? 'n/a'} m<br>Arrondissement : ${p.district}` +
+  `<br>Température moyenne : ${fmt(p.temp, ' °C')}<br>Cumul de pluie : ${fmt(p.rain, ' mm')}`;
+
+function updateGauge(key, v) {
+  const g = G[key], fill = $(g.fill);
+  if (v == null || !g.scale) {
+    fill.style.height = '0%';
+    const ys = Object.keys(g.yields).map(Number);  // période couverte par le fichier, pour expliquer la jauge vide
+    const periode = ys.length ? ` (données de ${Math.min(...ys)} à ${Math.max(...ys)})` : '';
+    $(g.value).innerHTML = `<strong>n/a</strong><br>${g.note || 'pas de donnée pour cette année' + periode}`;
+    return;
+  }
+  const pct = Math.max(0, Math.min(1, (v - g.scale[0]) / ((g.scale[1] - g.scale[0]) || 1)));
+  fill.style.height = (pct * 100) + '%';
+  $(g.value).innerHTML = `<strong>${v.toFixed(1)}</strong><br>${g.unit}`;
+}
+
+function updateGauges(year, wheat = G.wheat.yields[year], vine = G.vine.yields[year]) {
+  updateGauge('wheat', wheat);
+  updateGauge('vine', vine);
+}
+
+function buildGaugeScale(key) {
+  const g = G[key], box = $(g.scaleBox);
+  box.innerHTML = '';
+  if (g.ref != null) {  // barre de référence (moyenne 1950-1975 : blé 28 q/ha, vigne 37.2 hl/ha) à la bonne hauteur
+    const refEl = $(g.refBox);
+    refEl.style.display = g.scale ? '' : 'none';
+    refEl.querySelector('b').textContent = g.ref;
+    if (g.scale) refEl.style.bottom = (100 * Math.max(0, Math.min(1, (g.ref - g.scale[0]) / ((g.scale[1] - g.scale[0]) || 1)))) + '%';
+  }
+  if (!g.scale) return;
+  for (let i = 0; i <= 4; i++) {
+    const v = g.scale[0] + (g.scale[1] - g.scale[0]) * i / 4;
+    const el = document.createElement('span');
+    el.textContent = Math.round(v);
+    el.style.bottom = (i * 25) + '%';
+    box.appendChild(el);
+  }
+}
+
+// Échelle sous la barre de couleurs : 5 repères entre le minimum et le maximum (en °C)
+function buildLegendScale() {
+  const box = $('legend-scale');
+  box.innerHTML = '';
+  const s = mode === 'rain' ? rainScale : scale;
+  if (!s || s[0] == null || s[1] == null) return;
+  for (let i = 0; i <= 4; i++) {
+    const v = s[0] + (s[1] - s[0]) * i / 4;
+    const el = document.createElement('span');
+    el.textContent = mode === 'rain' ? Math.round(v) + ' mm' : fmt(v, ' °C');
+    el.style.left = (i * 25) + '%';
+    el.className = i === 0 ? 'debut' : i === 4 ? 'fin' : '';
+    box.appendChild(el);
+  }
+}
+
+// Ajuste la police du nombre de stations pour que sa ligne ait exactement la largeur de l'année
+function fitInfo() {
+  const info = $('info'), line = info.firstElementChild;
+  const target = info.clientWidth;               // = largeur de l'année (le badge s'aligne dessus)
+  if (!line || !target) return;
+  info.style.fontSize = '20px';                  // mesure de référence
+  const w = line.getBoundingClientRect().width;
+  if (w) info.style.fontSize = Math.min(24, Math.floor(200 * target / w) / 10) + 'px';
+}
+
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('#mode-switch button').forEach(b => b.classList.toggle('actif', b.dataset.mode === m));
+  $('legend-bar').style.background = m === 'rain' ? 'linear-gradient(to right, hsl(210,80%,90%), hsl(210,80%,35%))' : '';  // '' = dégradé du CSS
+  $('legend-title').innerHTML = m === 'rain' ? "Cumul des précipitations<br>sur l'année" : "Moyenne de température<br>sur l'année";
+  buildLegendScale();
+  if (districts) districts.setStyle(style);
+}
+
+async function load(year) {
+  const request = ++lastRequest;
+  const r = await fetch('/api/' + year);
+  if (!r.ok) { showError(`le serveur a répondu ${r.status} sur /api/${year} (voir le terminal Flask)`); return; }
+  const d = await r.json();
+  if (request !== lastRequest) return;  // a more recent request was sent meanwhile: drop this response
+
+  temps = d.districts;
+  updateGauges(year, d.wheat_yield ?? G.wheat.yields[year], d.vine_yield ?? G.vine.yields[year]);
+  districts.setStyle(style);
+  stationLayer.clearLayers();
+  L.geoJSON(d.stations, {
+    pointToLayer: (f, ll) => L.circleMarker(ll, {radius: 6, color: '#000', weight: 1, fillColor: '#fff', fillOpacity: 1}),
+    onEachFeature: (f, l) => l.bindTooltip(stationHover(f.properties)).bindPopup(stationClick(f.properties))
+  }).addTo(stationLayer);
+
+  $('year').textContent = year;
+  const n = d.stations.features.length;
+  $('info').innerHTML = `<span class="stat-line"><span class="stat-n">${n}</span><span class="stat-label">${n > 1 ? 'stations' : 'station'}</span></span>`;
+  fitInfo();
+}
+
+// Affiche toute erreur en haut de la page (pour savoir pourquoi la carte ne s'affiche pas)
+const showError = m => { $('erreur').textContent = 'Erreur : ' + m; console.error(m); };
+window.addEventListener('error', e => showError(e.message));
+window.addEventListener('unhandledrejection', e => showError(e.reason?.message || e.reason));
+
+async function init() {
+  const r0 = await fetch('/api/init');
+  if (!r0.ok) { showError(`le serveur a répondu ${r0.status} sur /api/init (voir le terminal Flask)`); return; }
+  const d = await r0.json();
+  scale = d.scale;
+  rainScale = d.rain_scale;
+  G.wheat.scale = d.yield_scale;
+  G.wheat.yields = d.yields || {};
+  G.wheat.note = d.yields === undefined ? 'main.py pas à jour : il manque « yields »'
+               : Object.keys(G.wheat.yields).length === 0 ? 'rendements.csv non lu (voir le terminal)' : '';
+  G.vine.scale = d.vine_scale;
+  G.vine.yields = d.vine_yields || {};
+  G.vine.note = d.vine_yields === undefined ? 'main.py pas à jour : il manque « vine_yields »'
+              : Object.keys(G.vine.yields).length === 0 ? 'Valeurprécipitationvrai.csv non lu (voir le terminal)' : '';
+  buildGaugeScale('wheat');
+  buildGaugeScale('vine');
+  buildLegendScale();
+  const START = 1975, END = 2025;  // bornes du curseur
+  slider.min = START;
+  slider.max = END;
+  slider.value = slider.min;
+
+  // graduations : les deux bornes + tous les 10 ans
+  const lo = +slider.min, hi = +slider.max;
+  const marks = [lo];
+  for (let y = Math.ceil((lo + 1) / 10) * 10; y < hi; y += 10) marks.push(y);
+  marks.push(hi);
+  marks.forEach(y => {
+    const t = document.createElement('span');
+    t.textContent = y;
+    if (y === lo || y === hi) t.className = 'borne';
+    t.style.left = `calc(var(--thumb) / 2 + (100% - var(--thumb)) * ${(y - lo) / ((hi - lo) || 1)})`;
+    $('ticks').appendChild(t);
+  });
+
+  districts = L.geoJSON(d.districts, {
+    style,
+    onEachFeature: (f, l) => l.bindTooltip(() => districtText(f.properties.district), {sticky: true})
+  }).addTo(map);
+  // Nom de chaque arrondissement (Dijon, Beaune, Montbard) écrit directement sur la carte
+  d.districts.features.forEach(f => {
+    const c = centroid(f.geometry);
+    if (c) L.marker(c, {interactive: false, keyboard: false,
+      icon: L.divIcon({className: 'district-label', html: `<span>${f.properties.district}</span>`, iconSize: [0, 0]})}).addTo(map);
+  });
+  const outline = L.geoJSON(d.department, {style: {fill: false, color: '#000', weight: 3}, interactive: false}).addTo(map);
+  map.fitBounds(outline.getBounds());
+
+
+  slider.oninput = () => { $('year').textContent = slider.value; updateGauges(slider.value); };  // label et jauge en direct  // live label; data loads on release
+  slider.onchange = () => load(slider.value);
+
+  load(slider.value);
+}
+
+init();
+</script>
+</body>
+</html>
